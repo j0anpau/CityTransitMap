@@ -10,10 +10,11 @@ Endpoints:
 """
 
 import asyncio
+import json
 import time
 from typing import Optional
 import httpx
-from fastapi import FastAPI, HTTPException, Query, Response
+from fastapi import FastAPI, HTTPException, Query, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
 
 app = FastAPI(title="CityMap API", version="1.0.0")
@@ -22,7 +23,7 @@ app = FastAPI(title="CityMap API", version="1.0.0")
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["http://localhost:5173", "http://127.0.0.1:5173"],
-    allow_methods=["GET"],
+    allow_methods=["GET", "POST"],
     allow_headers=["*"],
 )
 
@@ -249,3 +250,45 @@ async def proxy_wfs(
             return resp.json()
     except Exception as e:
         raise HTTPException(status_code=502, detail=f"WFS Proxy error: {str(e)}")
+
+
+@app.post("/api/transit-edit")
+async def transit_edit(request: Request):
+    """
+    Receive edited transit stops from the frontend and print them to the terminal.
+    """
+    body = await request.json()
+    stops = body.get("stops", [])
+    lines = body.get("lines", [])
+
+    print("\n" + "=" * 80)
+    print("  TRANSIT EDITOR — Run Edit Output")
+    print("=" * 80)
+
+    # Lines summary
+    print(f"\n  LINES ({len(lines)}):")
+    print("-" * 80)
+    print(f"  {'#':<4} {'Name':<20} {'Color':<10} {'Mode':<10} {'Intervall':<12} {'Stops':<6}")
+    print("-" * 80)
+    for i, ln in enumerate(lines, 1):
+        print(f"  {i:<4} {ln['name']:<20} {ln['color']:<10} {ln['medium']:<10} {ln['frequency']:<12} {ln['stop_count']:<6}")
+
+    # Stops grouped by line
+    print(f"\n  STOPS ({len(stops)}):")
+    print("-" * 80)
+    print(f"  {'#':<4} {'Line':<20} {'lat':<14} {'long':<14} {'mode':<10} {'intervall':<10}")
+    print("-" * 80)
+    current_line = None
+    for i, s in enumerate(stops, 1):
+        line_name = s.get('line_name', '?')
+        if line_name != current_line:
+            current_line = line_name
+            print(f"  --- {line_name} ---")
+        print(f"  {i:<4} {line_name:<20} {s['lat']:<14.6f} {s['long']:<14.6f} {s['mode']:<10} {s['intervall']:<10}")
+
+    print("\n" + "=" * 80)
+    print("  JSON payload:")
+    print(json.dumps(stops, indent=2))
+    print("=" * 80 + "\n")
+
+    return {"status": "ok", "count": len(stops), "lines": len(lines)}

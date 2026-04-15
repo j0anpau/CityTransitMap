@@ -151,19 +151,37 @@ export default function App() {
   }, [transitLines, activeLineId])
 
   const handleRunEdit = useCallback(() => {
-    // Flatten every stop with its line's medium + frequency
+    // Flatten every stop with its line info
     const flat = transitLines.flatMap(l =>
       l.stops.map(s => ({
+        line_name: l.name,
+        line_color: l.color,
         lat: s.coords[1],
         long: s.coords[0],
-        medio_transporte: l.medium,
-        frecuencia: l.frequency,
+        mode: l.medium,
+        intervall: l.frequency,
       }))
     )
+    // Build line summaries for the backend
+    const lineSummaries = transitLines.map(l => ({
+      name: l.name,
+      color: l.color,
+      medium: l.medium,
+      frequency: l.frequency,
+      stop_count: l.stops.length,
+    }))
     editedTransitStops = flat
     if (typeof window !== 'undefined') window.editedTransitStops = flat
     // eslint-disable-next-line no-console
     console.log('[Transit Editor] editedTransitStops =', flat)
+
+    // Send to backend so it prints in the terminal
+    fetch('/api/transit-edit', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ stops: flat, lines: lineSummaries }),
+    }).catch(console.error)
+
     setEditing(false)
   }, [transitLines])
 
